@@ -5,9 +5,7 @@ function catalogInputError(message, line) {
   return error;
 }
 
-function readCatalogCsv(source) {
-  const text = source.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
-  const records = [];
+function* readCatalogCsv(text, delimiter) {
   let line = 1;
   let startLine = 1;
   let fields = [];
@@ -33,11 +31,11 @@ function readCatalogCsv(source) {
         value += char;
         if (char === "\n") line++;
       }
-    } else if (char === ",") {
+    } else if (char === delimiter) {
       finishField();
     } else if (char === "\n") {
       finishField();
-      records.push({ line: startLine, fields });
+      yield { line: startLine, fields };
       fields = [];
       startLine = ++line;
     } else if (char === '"' && value === "" && !closedQuote) {
@@ -51,36 +49,61 @@ function readCatalogCsv(source) {
   if (quoted) throw catalogInputError("Unclosed quoted field starting on line " + startLine + ".", startLine);
   if (text.length && !text.endsWith("\n")) {
     finishField();
-    records.push({ line: startLine, fields });
+    yield { line: startLine, fields };
   }
-  return records;
 }
 
-function numericKey(text, integer) {
+function numericKey(text, integer, decimalMark) {
   const value = text.trim();
-  const valid = integer ? /^\d+$/ : /^\d+(?:\.\d+)?$/;
+  const decimal = decimalMark === "," ? /^\d+(?:,\d+)?$/ : /^\d+(?:\.\d+)?$/;
+  const valid = integer ? /^\d+$/ : decimal;
   if (!valid.test(value)) return null;
-  const [whole, fraction = ""] = value.split(".");
-  const decimal = fraction.replace(/0+$/, "");
-  return whole.replace(/^0+(?=\d)/, "") + (decimal ? "." + decimal : "");
+  const [whole, fraction = ""] = value.split(decimalMark);
+  const significant = fraction.replace(/0+$/, "");
+  return whole.replace(/^0+(?=\d)/, "") + (significant ? "." + significant : "");
+}
+
+// Select by recognized columns in the first logical record. Delimiters in
+// quoted headings or data cells never decide the file's dialect.
+function selectLayout(text) {
+  const required = ["sku", "price", "stock"];
+  const layouts = [];
+  const errors = [];
+  for (const delimiter of [",", ";"]) {
+    const records = readCatalogCsv(text, delimiter);
+    let first;
+    try { first = records.next().value; }
+    catch (error) { errors.push(error); continue; }
+    const header = (first?.fields || []).map(field => {
+      const name = field.trim().toLowerCase();
+      if (delimiter === ";" && name === "cena") return "price";
+      if (delimiter === ";" && name === "stan") return "stock";
+      return name;
+    });
+    if (required.every(field => header.filter(name => name === field).length === 1)) {
+      layouts.push({records, width:header.length, columns:required.map(field => header.indexOf(field)),
+        decimalMark:delimiter === ";" ? "," : "."});
+    }
+  }
+  if (layouts.length === 1) return layouts[0];
+  if (errors.length === 2) throw errors[0];
+  if (layouts.length > 1) throw new Error("Ambiguous CSV header: both delimiters match.");
+  throw new Error("Expected one SKU, price and stock column (semicolon headers also accept Cena and Stan).");
 }
 
 function readExport(csv, label) {
-  let records;
-  try { records = readCatalogCsv(csv); }
-  catch (error) { throw new Error(label + ": " + error.message); }
-  const header = (records.shift()?.fields || []).map(field => field.trim().toLowerCase());
-  const required = ["sku", "price", "stock"];
-  if (required.some(field => header.filter(name => name === field).length !== 1)) {
-    throw new Error(label + " needs one column each named sku, price and stock.");
-  }
-  const columns = required.map(field => header.indexOf(field));
   const rows = [];
-  for (const {line, fields} of records) {
-    if (fields.length === 1 && fields[0] === "") continue;
-    if (fields.length !== header.length) throw new Error(label + ": column count differs on line " + line + ".");
-    const [sku, price, stock] = columns.map(i => fields[i]);
-    rows.push({line, sku, price, stock, priceKey:numericKey(price, false), stockKey:numericKey(stock, true)});
+  try {
+    const text = csv.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+    const {records, width, columns, decimalMark} = selectLayout(text);
+    for (const {line, fields} of records) {
+      if (fields.length === 1 && fields[0] === "") continue;
+      if (fields.length !== width) throw catalogInputError("Column count differs on line " + line + ".", line);
+      const [sku, price, stock] = columns.map(i => fields[i]);
+      rows.push({line, sku, price, stock, priceKey:numericKey(price, false, decimalMark), stockKey:numericKey(stock, true, decimalMark)});
+    }
+  } catch (error) {
+    throw new Error(label + ": " + error.message);
   }
   return rows;
 }

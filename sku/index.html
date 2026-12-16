@@ -18,7 +18,13 @@
       <div><label for="after">Incoming CSV</label><input type="file" id="after" accept=".csv,text/csv"><a href="incoming.csv" download>Download incoming sample</a></div>
     </div>
     <details class="guide"><summary>CSV format and matching rules</summary>
-      <p>Supply comma-separated UTF-8 files with <code>sku</code>, <code>price</code> and <code>stock</code> headers in any order. Use the same currency and unit in both files, decimal points for prices and whole, nonnegative stock counts. Extra columns are ignored.</p>
+      <p>Use UTF-8 CSV files with or without a byte order mark (BOM). Include each required column once, in any order. Header names are case-insensitive.</p>
+      <ul>
+        <li>Comma-separated files use <code>sku</code>, <code>price</code> and <code>stock</code>. Use a decimal point for prices, as in <code>12.50</code>.</li>
+        <li>Semicolon-separated files use <code>SKU</code>, <code>Cena</code> (or <code>price</code>) and <code>Stan</code> (or <code>stock</code>). Use a decimal comma for prices, as in <code>12,50</code>. Extra columns such as <code>Nazwa</code> are ignored.</li>
+      </ul>
+      <p>Compare prices in the same currency and on the same price basis, per the same selling unit. Enter nonnegative prices without currency symbols or thousands separators. Stock counts whole, nonnegative selling units.</p>
+      <p>To try the Polish sample, download the <a href="pl-baseline.csv" download>Polish baseline CSV</a> and <a href="pl-incoming.csv" download>Polish incoming CSV</a>. Choose them under Baseline CSV and Incoming CSV, then select Compare files. Both samples use PLN per item and count stock in individual items.</p>
       <p>Matching uses exact, case-sensitive text. Import the SKU column as text in Excel to preserve leading zeros. Duplicate keys and blank keys need review. In the report, multiple source values are listed in line order, separated by a vertical bar. Formula-like cells are prefixed with an apostrophe.</p>
     </details>
     <button id="compare" class="primary" type="button">Compare files</button><p id="feedback" role="status"></p>
