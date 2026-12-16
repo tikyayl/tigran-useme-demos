@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Trail Ledger · Booking reconciliation</title>
+  <style>
+    :root {
+      --ink: #192e29; --muted: #51655f; --line: #cdd7cf; --pine: #154a3b;
+      --paper: #f6f7f1; --surface: #fffffc; --light: #e8eee6;
+      --mono: "IBM Plex Mono", Consolas, "Liberation Mono", monospace;
+      --sans: "Inter", "Segoe UI", Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.45 var(--sans); }
+    button { font: inherit; cursor: pointer; }
+    button:focus-visible, [tabindex]:focus-visible { outline: 3px solid #ab541c; outline-offset: 3px; }
+    .frame { width: min(1180px, calc(100% - 72px)); margin-inline: auto; }
+    .mast { background: #193c33; color: #fff; }
+    .mast .frame, .title-row, .brand, .local, .tabs, .run, .trip .frame { display: flex; align-items: center; }
+    .mast .frame { min-height: 64px; justify-content: space-between; gap: 16px; }
+    .brand { gap: 12px; font-size: 21px; font-weight: 660; letter-spacing: -.7px; }
+    .mark { display: inline-grid; place-items: center; width: 32px; height: 32px; border: 1px solid #b5ccac; border-radius: 50%; }
+    .needle { width: 13px; height: 23px; background: linear-gradient(120deg,#e9f0cf 48%,#87a584 49%); clip-path: polygon(50% 0,100% 100%,50% 72%,0 100%); transform: rotate(29deg); }
+    .local { gap: 8px; font-size: 13px; color: #e0ece0; }
+    .local::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #b2dca7; }
+    .trip { position: relative; isolation: isolate; background: #e5ecdc; overflow: hidden; border-bottom: 1px solid #c9d4c5; }
+    .trip::after { content: ""; position: absolute; z-index: -1; inset: -90% -5% -60% 46%; opacity: .32; transform: rotate(-13deg); background: repeating-radial-gradient(ellipse at 76% 83%, transparent 0 13px, #8b9d76 14px, transparent 15px 24px); mask-image: linear-gradient(to right,transparent,#000 40%); }
+    .trip .frame { min-height: 140px; padding-block: 22px; gap: 22px; }
+    .emblem { width: 70px; height: 70px; flex: none; border-radius: 50%; border: 1px solid #9eaf95; position: relative; background: #eef3e6; }
+    .emblem::before,.emblem::after { content: ""; position: absolute; }
+    .emblem::before { width: 9px; height: 9px; border-radius: 50%; top: 15px; right: 16px; background:#a26633; }
+    .emblem::after { inset: 17px 9px 12px; background: linear-gradient(150deg,#6c8465 45%,#385a46 45%); clip-path: polygon(0 87%,28% 36%,38% 52%,58% 8%,100% 87%); }
+    .trip .operator { margin: 0 0 3px; color: #465d48; font: 600 11px/1.4 var(--mono); text-transform: uppercase; letter-spacing: 1.4px; }
+    .trip h2 { margin: 0; font: 500 clamp(25px,4vw,35px)/1.12 Georgia, "Times New Roman", serif; }
+    .trip .meta { margin: 6px 0 0; color: #405548; font-size: 14px; }
+    main { padding-block: 32px 24px; }
+    .title-row { align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 23px; }
+    h1 { font-size: clamp(26px,3.3vw,39px); letter-spacing: -.045em; line-height: 1.14; margin: 0; }
+    .lead { margin: 7px 0 0; color: var(--muted); font-size: 15px; }
+    .run { justify-content: center; flex: none; gap: 12px; padding: 12px 18px; border: 1px solid var(--pine); border-radius: 6px; background: var(--pine); color: white; font-weight: 650; }
+    .run:hover { background: #0c382b; }
+    .run span { font-size: 19px; line-height: 1; }
+    .metrics { display: grid; grid-template-columns: repeat(4,1fr); gap: 10px; margin: 0 0 18px; }
+    .metric { background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--tone); border-radius: 5px; padding: 11px 16px; display: flex; align-items: baseline; justify-content: space-between; }
+    .metric dt { color: var(--muted); font-size: 14px; font-weight: 600; }
+    .metric dd { margin: 0; font: 600 26px/1.15 var(--mono); }
+    .workspace { border: 1px solid var(--line); border-radius: 9px; background: var(--surface); overflow: hidden; }
+    .tabs { border-bottom: 1px solid var(--line); padding-inline: 14px; gap: 3px; background: #f1f4ec; }
+    .tabs button { min-height: 48px; background: transparent; border: none; border-bottom: 3px solid transparent; padding: 7px 14px 4px; color: var(--muted); font-size: 14px; font-weight: 620; }
+    .tabs button[aria-selected="true"] { border-bottom-color: var(--pine); color: var(--pine); }
+    .tabs button:hover { background: #e3ebdc; }
+    .tabs button:focus-visible { outline-offset: -4px; }
+    .count { display: inline-block; margin-left: 4px; min-width: 22px; padding: 1px 4px; border: 1px solid #c5d0c1; border-radius: 4px; font: 12px var(--mono); }
+    .panel-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; padding: 18px 20px 14px; }
+    .panel-head h2 { margin: 0; font-size: 18px; letter-spacing: -.03em; }
+    .context { margin: 0; font: 12px/1.5 var(--mono); color: var(--muted); }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th { background: #f5f6f0; color: var(--muted); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+    th, td { padding: 9px 14px; border-top: 1px solid #dfe5dc; }
+    th:first-child,td:first-child { padding-left: 20px; }
+    th:last-child,td:last-child { padding-right: 20px; }
+    td { vertical-align: top; font-size: 14px; }
+    tbody tr:hover { background: #f8faf4; }
+    .num,.id,.ref,.minor,.evidence { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    .num { text-align: right; white-space: nowrap; }
+    .id { font-weight: 650; color:#244c3b; }
+    .ref,.minor,.empty { color: var(--muted); }
+    .minor { display: block; margin-top: 1px; font-size: 12px; }
+    .evidence { font-size: 13px; }
+    .evidence + .evidence { margin-top: 5px; }
+    .results .reason { width: 31%; }
+    .matched { --tone: #34704f; --tint: #e4f2e6; }
+    .waiting { --tone: #315c79; --tint: #e5eff7; }
+    .duplicate { --tone: #81511c; --tint: #f9ebcf; }
+    .review { --tone: #8a422f; --tint: #f9e8e0; }
+    .badge { display: inline-block; white-space: nowrap; border-radius: 4px; padding: 3px 8px; font-size: 12px; font-weight: 650; color: var(--tone); background: var(--tint); }
+    .idle { color:var(--muted); padding:6px 20px 28px; margin:0; }
+    .foot { display:flex; justify-content:space-between; flex-wrap:wrap; gap:5px 15px; margin:15px 1px 0; font-size:12px; color:var(--muted); }
+    .foot p { margin:0; }
+    .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+    @media (max-width:800px) {
+      .frame { width: calc(100% - 32px); }
+      .results thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+      .results tbody { display: block; }
+      .results tr { display: grid; grid-template-columns: minmax(0,1fr) auto; gap:8px 12px; padding:13px 16px; border-top:1px solid var(--line); }
+      .results td { border:none; padding:0; }
+      .results .status-cell { grid-row:1; grid-column:2; text-align:right; }
+      .results .num,.results .sources,.results .reason { width:auto; grid-column:1/-1; text-align:left; }
+      .results .num::before,.results .sources::before { content:attr(data-label); display:inline-block; color:var(--muted); margin-right:8px; font:12px var(--sans); }
+      .results .evidence { display:inline-block; margin:0 9px 0 0; }
+    }
+    @media (max-width:600px) {
+      .mast .frame { min-height:52px; }
+      .brand {font-size:19px;}
+      .local { font-size:12px; }
+      .trip .frame { min-height:112px; gap:13px; }
+      .emblem { width:54px; height:54px; }
+      main { padding-top:24px; }
+      .title-row { align-items:stretch; flex-direction:column; gap:14px; margin-bottom:16px; }
+      .run { min-height:44px; }
+      .metrics { grid-template-columns: repeat(2,1fr); }
+      .metric { padding:9px 12px; }
+      .tabs { padding-inline:2px; gap:0; }
+      .tabs button { flex:1; padding-inline:3px; font-size:13px; }
+      .count { margin-left:2px; min-width:17px; }
+      .panel-head { padding:14px 12px 10px; }
+      .input-table th,.input-table td { padding:8px 4px; font-size:12px; }
+      .input-table th { font-size:10px; letter-spacing:0; }
+      .input-table th:first-child,.input-table td:first-child { padding-left:9px; }
+      .input-table th:last-child,.input-table td:last-child { padding-right:9px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="mast"><div class="frame">
+    <div class="brand"><span class="mark" aria-hidden="true"><span class="needle"></span></span>Trail Ledger</div>
+    <span class="local">Sample registers</span>
+  </div></header>
+  <section class="trip" aria-label="Selected departure"><div class="frame">
+    <span class="emblem" aria-hidden="true"></span>
+    <div><p class="operator">Alder Pass Tours</p><h2>Juniper Ridge Walk</h2><p class="meta">18 June 2027 &nbsp;·&nbsp; Departure JR-0618 &nbsp;·&nbsp; AMD</p></div>
+  </div></section>
+  <main class="frame">
+    <div class="title-row"><div><h1>Booking reconciliation</h1><p id="load-message" class="lead"></p><p>Source tables for Excel &nbsp;·&nbsp; <a download href="bookings.csv">Bookings CSV</a> &nbsp;·&nbsp; <a download href="receipts.csv">Receipts CSV</a></p></div>
+      <button type="button" class="run" id="run">Reconcile bookings <span aria-hidden="true">→</span></button>
+    </div>
+    <dl class="metrics" id="metrics" aria-label="Result counts" hidden></dl>
+    <section class="workspace" aria-label="Departure ledger">
+      <div class="tabs" role="tablist" aria-label="Ledger views">
+        <button id="tab-bookings" role="tab" aria-selected="true" aria-controls="panel">Bookings <span class="count" id="n-bookings"></span></button>
+        <button id="tab-receipts" role="tab" aria-selected="false" aria-controls="panel" tabindex="-1">Receipts <span class="count" id="n-receipts"></span></button>
+        <button id="tab-results" role="tab" aria-selected="false" aria-controls="panel" tabindex="-1">Results <span class="count" id="n-results">—</span></button>
+      </div>
+      <div id="panel" role="tabpanel" aria-labelledby="tab-bookings" tabindex="0">
+        <div class="panel-head"><h2 id="panel-title">Booking register</h2><p class="context" id="panel-source"></p></div>
+        <div id="grid"></div>
+      </div>
+    </section>
+    <div class="foot"><p>Team demonstration · Fictional operator and sample records.</p><p>Matching compares records. Bank settlement requires separate confirmation.</p></div>
+    <div id="announcement" role="status" class="sr-only"></div>
+    <noscript>Enable JavaScript to read the registers and reconcile bookings.</noscript>
+  </main>
+  <script id="input-data" type="application/json">
+{
+  "bookings": [
+    {"booking_id":"B-01","reference":"REF-A","amount_amd":"12500"},
+    {"booking_id":"B-02","reference":"REF-B","amount_amd":"12500.00"},
+    {"booking_id":"B-03","reference":"REF-C","amount_amd":"14800.10"},
+    {"booking_id":"B-04","reference":"REF-D","amount_amd":"16200.00"},
+    {"booking_id":"B-05","reference":"REF-E","amount_amd":"17400.10"},
+    {"booking_id":"B-06","reference":"REF-F","amount_amd":"18500.00"},
+    {"booking_id":"B-07","reference":"REF-G","amount_amd":"19700.00"},
+    {"booking_id":"B-08","reference":"REF-G","amount_amd":"20800.00"},
+    {"booking_id":"B-09","reference":"REF-I","amount_amd":"21900.00"},
+    {"booking_id":"B-10","reference":"","amount_amd":"23000.00"}
+  ],
+  "receipts": [
+    {"receipt_id":"P-01","reference":"REF-A","amount_amd":"12500.0"},
+    {"receipt_id":"P-03","reference":"REF-C","amount_amd":"14800.1"},
+    {"receipt_id":"P-03","reference":"REF-C","amount_amd":"14800.10"},
+    {"receipt_id":"P-04a","reference":"REF-D","amount_amd":"16200.00"},
+    {"receipt_id":"P-04b","reference":"REF-D","amount_amd":"16200.00"},
+    {"receipt_id":"P-05","reference":"REF-E","amount_amd":"17400.09"},
+    {"receipt_id":"P-06a","reference":"REF-F","amount_amd":"18500"},
+    {"receipt_id":"P-06b","reference":"REF-F","amount_amd":"18501"},
+    {"receipt_id":"P-07","reference":"REF-G","amount_amd":"19700"},
+    {"receipt_id":"P-09","reference":"REF-I","amount_amd":"21900"},
+    {"receipt_id":"P-09","reference":"REF-X","amount_amd":"21900"},
+    {"receipt_id":"P-10","reference":"","amount_amd":"23000"}
+  ]
+}
+  </script>
+  <script id="ledger-engine">
+    "use strict";
+    function minorUnits(value) {
+      const text = String(value).trim();
+      if (!/^[0-9]+(?:\.[0-9]{1,2})?$/.test(text)) throw new Error("Invalid AMD amount: " + text);
+      const [whole, fraction = ""] = text.split(".");
+      return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0"));
+    }
+    function money(units) {
+      return (units / 100n).toString() + "." + (units % 100n).toString().padStart(2, "0");
+    }
+    function displayMoney(units) {
+      const [whole, fraction] = money(units).split(".");
+      return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + "." + fraction;
+    }
+    function indexed(rows, key) {
+      return rows.map((entry, i) => {
+        const id = entry[key].trim();
+        if (!id) throw new Error("Missing source ID in row " + (i + 1));
+        return { id, ref: entry.reference.trim(), amount: minorUnits(entry.amount_amd), row: i + 1 };
+      });
+    }
+    function group(rows, key) {
+      const groups = new Map();
+      for (const row of rows) {
+        if (!groups.has(row[key])) groups.set(row[key], []);
+        groups.get(row[key]).push(row);
+      }
+      return groups;
+    }
+    function compare(a, b) { return a < b ? -1 : a > b ? 1 : 0; }
+
+    function reconcile(bookings, receipts) {
+      const unique = new Map();
+      for (const booking of bookings) {
+        const prior = unique.get(booking.id);
+        if (prior && (prior.ref !== booking.ref || prior.amount !== booking.amount)) {
+          throw new Error("Conflicting input for booking " + booking.id);
+        }
+        if (!prior) unique.set(booking.id, booking);
+      }
+      const ordered = [...unique.values()].sort((a,b) => compare(a.id,b.id));
+      const owners = group(ordered,"ref");
+      const byRef = group(receipts,"ref");
+      const byId = group(receipts,"id");
+      return ordered.map(booking => {
+        const candidates = [...(booking.ref ? byRef.get(booking.ref) || [] : [])]
+          .sort((a,b) => compare(a.id,b.id) || compare(a.amount,b.amount) || compare(a.row,b.row));
+        let status = "REVIEW", reason, note;
+        if (!booking.ref) {
+          reason = "missing_reference"; note = "Booking reference is missing. No receipt can be assigned.";
+        } else if (owners.get(booking.ref).length > 1) {
+          reason = "shared_booking_reference";
+          note = "Reference shared by " + owners.get(booking.ref).map(b => b.id).join(" and ") + ". Assignment needs review.";
+        } else if (!candidates.length) {
+          status = "WAITING"; reason = "no_receipt"; note = "No receipt carries this booking reference.";
+        } else {
+          const conflict = candidates.find(c => byId.get(c.id).some(x => x.ref !== c.ref || x.amount !== c.amount));
+          if (conflict) {
+            reason = "conflicting_receipt_id";
+            note = conflict.id + " has conflicting details in receipt rows " + byId.get(conflict.id).map(x => x.row).join(", ") + ".";
+          } else if (new Set(candidates.map(c => c.id)).size > 1) {
+            reason = "multiple_receipts"; note = "Different receipt IDs use this reference. Choose manually.";
+          } else if (candidates.length > 1) {
+            status = "DUPLICATE"; reason = "repeated_receipt"; note = "The same receipt ID, reference and amount repeat.";
+          } else if (candidates[0].amount !== booking.amount) {
+            reason = "amount_mismatch"; note = "The receipt amount differs from the booking amount.";
+          } else {
+            status = "MATCHED"; reason = "unique_ref_and_amount"; note = "One booking and one receipt agree on reference and amount.";
+          }
+        }
+        return { booking, status, reason, candidates, note };
+      });
+    }
+  </script>
+  <script id="ledger-ui">
+    "use strict";
+    const input = JSON.parse(document.getElementById("input-data").textContent);
+    const bookings = indexed(input.bookings, "booking_id"), receipts = indexed(input.receipts, "receipt_id");
+    const tabs = ["bookings","receipts","results"];
+    const labels = { MATCHED:"Matched", WAITING:"Waiting", DUPLICATE:"Duplicate", REVIEW:"Review" };
+    let results = null;
+    const el = id => document.getElementById(id);
+    function node(tag, text, cls) {
+      const n = document.createElement(tag);
+      if (text !== undefined) n.textContent = text;
+      if (cls) n.className = cls;
+      return n;
+    }
+    function table(columns, cls, title) {
+      const t = node("table", undefined, cls);
+      t.setAttribute("aria-label", title);
+      const head = t.createTHead().insertRow();
+      for (const [label, css] of columns) {
+        const th = node("th", label, css); th.scope = "col"; head.append(th);
+      }
+      return { table:t, body:t.createTBody() };
+    }
+    function sourceTable(view) {
+      const isBooking = view === "bookings";
+      const {table:t, body} = table([["Row"],[isBooking ? "Booking ID":"Receipt ID"],["Reference"],["Amount · AMD","num"]],"input-table",isBooking?"Booking register":"Receipt register");
+      for (const record of isBooking ? bookings : receipts) {
+        const row = body.insertRow();
+        row.append(node("td",String(record.row).padStart(2,"0"),"ref"),node("td",record.id,"id"),
+          node("td",record.ref || "Missing",record.ref ? "ref" : "empty"),node("td",displayMoney(record.amount),"num"));
+      }
+      return t;
+    }
+    function resultTable() {
+      const {table:t, body} = table([["Booking / reference"],["Expected · AMD","num"],["Status"],["Receipt rows · AMD"],["Reason","reason"]],"results","Booking reconciliation results");
+      for (const {booking:b, status, candidates, note} of results) {
+        const row = body.insertRow();
+        const key = node("td",b.id,"id"); key.append(node("span",(b.ref || "No reference") + " · row " + b.row,"minor"));
+        const amount = node("td",displayMoney(b.amount),"num"); amount.dataset.label = "Expected · AMD";
+        const state = node("td",undefined,"status-cell"); state.append(node("span",labels[status],"badge "+status.toLowerCase()));
+        const sources = node("td",undefined,"sources"); sources.dataset.label = "Receipt rows · AMD";
+        for (const c of candidates) {
+          const evidence = node("div",c.id + " · " + displayMoney(c.amount),"evidence");
+          evidence.append(node("span","Receipt row " + c.row,"minor")); sources.append(evidence);
+        }
+        if (!candidates.length) sources.append(node("span","No linked receipt","empty"));
+        row.append(key,amount,state,sources,node("td",note,"reason"));
+      }
+      return t;
+    }
+    function show(view) {
+      for (const tab of tabs) {
+        const btn = el("tab-"+tab); btn.setAttribute("aria-selected",String(tab===view)); btn.tabIndex = tab===view ? 0 : -1;
+      }
+      el("panel").setAttribute("aria-labelledby","tab-"+view);
+      const isResult = view === "results";
+      el("panel-title").textContent = { bookings:"Booking register",receipts:"Receipt register",results:"Reconciliation results" }[view];
+      el("panel-source").textContent = isResult ? (results ? results.length + " bookings compared" : "Awaiting reconciliation") :
+        view + ".csv · " + (view === "bookings" ? bookings.length : receipts.length) + " rows";
+      const content = isResult ? (results ? resultTable() : node("p","Select Reconcile bookings to compare the two registers.","idle")) : sourceTable(view);
+      el("grid").replaceChildren(content);
+    }
+    for (const [i,tab] of tabs.entries()) {
+      const btn = el("tab-"+tab);
+      btn.addEventListener("click",() => show(tab));
+      btn.addEventListener("keydown",event => {
+        const target = { ArrowRight:(i+1)%3,ArrowLeft:(i+2)%3,Home:0,End:2 }[event.key];
+        if (target === undefined) return;
+        event.preventDefault(); show(tabs[target]); el("tab-"+tabs[target]).focus();
+      });
+    }
+    el("n-bookings").textContent = bookings.length;
+    el("n-receipts").textContent = receipts.length;
+    el("load-message").textContent = bookings.length + " bookings and " + receipts.length + " receipt rows loaded. Ready to compare.";
+    el("run").addEventListener("click",() => {
+      results = reconcile(bookings, receipts);
+      const counts = group(results,"status");
+      const metrics = Object.entries(labels).map(([status,label]) => {
+        const item = node("div",undefined,"metric "+status.toLowerCase());
+        item.append(node("dt",label),node("dd",String((counts.get(status)||[]).length)));
+        return item;
+      });
+      el("metrics").replaceChildren(...metrics); el("metrics").hidden = false;
+      el("n-results").textContent = results.length;
+      el("load-message").textContent = bookings.length + " bookings compared with " + receipts.length + " receipt rows.";
+      el("announcement").textContent = "Reconciliation complete. " + metrics.map(m=>m.lastChild.textContent+" "+m.firstChild.textContent.toLowerCase()).join(", ") + ".";
+      show("results");
+    });
+    show("bookings");
+  </script>
+</body>
+</html>
