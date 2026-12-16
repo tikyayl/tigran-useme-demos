@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light"><meta name="description" content="Compare two CSV price lists or stock exports by exact SKU in your browser.">
+  <title>Compare price and stock by SKU</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="compare.js" defer></script><script src="app.js" defer></script>
+</head>
+<body><main>
+  <nav><a href="../index.html">← Work samples</a></nav>
+  <header><h1>Compare price and stock by SKU</h1>
+    <p>Check a supplier’s latest export against your catalogue. Open any difference to see the source lines and values.</p></header>
+  <section aria-labelledby="sources"><div class="section-head"><h2 id="sources">Source files</h2><button type="button" id="sample">Load sample pair</button></div>
+    <p class="hint">Use the fictional stationery exports or choose two files from your device. Files are read in this browser.</p>
+    <div class="sources">
+      <div><label for="before">Baseline CSV</label><input type="file" id="before" accept=".csv,text/csv"><a href="baseline.csv" download>Download baseline sample</a></div>
+      <div><label for="after">Incoming CSV</label><input type="file" id="after" accept=".csv,text/csv"><a href="incoming.csv" download>Download incoming sample</a></div>
+    </div>
+    <details class="guide"><summary>CSV format and matching rules</summary>
+      <p>Supply comma-separated UTF-8 files with <code>sku</code>, <code>price</code> and <code>stock</code> headers in any order. Use the same currency and unit in both files, decimal points for prices and whole, nonnegative stock counts. Extra columns are ignored.</p>
+      <p>Matching uses exact, case-sensitive text. Import the SKU column as text in Excel to preserve leading zeros. Duplicate keys and blank keys need review. In the report, multiple source values are listed in line order, separated by a vertical bar. Formula-like cells are prefixed with an apostrophe.</p>
+    </details>
+    <button id="compare" class="primary" type="button">Compare files</button><p id="feedback" role="status"></p>
+  </section>
+  <section aria-labelledby="results-heading" id="result"><div class="section-head"><h2 id="results-heading">Comparison</h2>
+      <a id="download" download="sku-comparison.csv" class="button" hidden>Download report CSV</a></div>
+    <p id="summary" aria-live="polite"></p>
+    <label class="toggle"><input type="checkbox" id="show-matches"> Include exact matches</label>
+    <div id="rows"></div><button id="more" type="button" hidden>Show more rows</button>
+  </section>
+  <noscript><p>Enable JavaScript to compare the files.</p></noscript>
+  <footer><a href="https://useme.com/en/roles/contractor/tigran-yaylakhanyan,739754/">Tigran on Useme</a></footer>
+</main></body></html>
